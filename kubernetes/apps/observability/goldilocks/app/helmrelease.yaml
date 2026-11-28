@@ -30,6 +30,17 @@ spec:
       # labelling each one goldilocks.fairwinds.com/enabled=true
       flags:
         on-by-default: "true"
+      rbac:
+        # CNPG instance pods are owned directly by the Cluster (no
+        # StatefulSet), so Goldilocks must read it to create a VPA. The
+        # Cluster's scale subresource has a selector, so VPA can target
+        # it. Other operator CRs (mariadb, dragonfly, gateway) are left
+        # unreadable on purpose: they lack a scale selector, and the
+        # fallback to their StatefulSet/Deployment is the better target.
+        extraRules: &cnpgRules
+          - apiGroups: ["postgresql.cnpg.io"]
+            resources: ["clusters"]
+            verbs: ["get", "list", "watch"]
       resources:
         requests:
           cpu: 10m
@@ -39,6 +50,8 @@ spec:
       replicaCount: 1
       flags:
         on-by-default: "true"
+      rbac:
+        extraRules: *cnpgRules
       resources:
         requests:
           cpu: 10m
