@@ -67,9 +67,23 @@ spec:
         ports:
           http:
             port: *port
+    configMaps:
+      shadow:
+        data:
+          stirling-diagnostics.sh: |
+            # Shadowed (non-executable) so the entrypoint skips symlinking
+            # into /usr/local/bin and the root filesystem stays read-only.
+            # The real script is only an on-demand debug helper.
     persistence:
-      config:
-        existingClaim: *app
+      shadow:
+        type: configMap
+        identifier: shadow
+        advancedMounts:
+          stirling-pdf:
+            app:
+              - path: /scripts/stirling-diagnostics.sh
+                subPath: stirling-diagnostics.sh
+                readOnly: true
       tmpfs:
         type: emptyDir
         advancedMounts:
