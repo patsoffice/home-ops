@@ -20,6 +20,7 @@ resources:
   - ./miniflux/ks.yaml
   - ./paperless/ks.yaml
   - ./spoolman/ks.yaml
+  - ./stirling-pdf/ks.yaml
   - ./syncthing/ks.yaml
   - ./tandoor/ks.yaml
   - ./tracefinity/ks.yaml
