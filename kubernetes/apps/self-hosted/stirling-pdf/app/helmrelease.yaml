@@ -91,3 +91,15 @@ spec:
             app:
               - path: /tmp
                 subPath: tmp
+      logs:
+        type: emptyDir
+        advancedMounts:
+          stirling-pdf:
+            app:
+              - path: /app/logs
+      pipeline:
+        type: emptyDir
+        advancedMounts:
+          stirling-pdf:
+            app:
+              - path: /app/pipeline
