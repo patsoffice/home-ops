@@ -9,6 +9,7 @@ resources:
   - ./calibre-web-automated/ks.yaml
   - ./kometa/ks.yaml
   - ./lidarr/ks.yaml
+  - ./overseerr/ks.yaml
   - ./plex/ks.yaml
   - ./pinchflat/ks.yaml
   - ./radarr/ks.yaml
