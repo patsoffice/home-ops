@@ -22,14 +22,6 @@ spec:
       stirling-pdf:
         annotations:
           reloader.stakater.com/auto: "true"
-        initContainers:
-          init-db:
-            image:
-              repository: ghcr.io/home-operations/postgres-init
-              tag: 19.0.0@sha256:b49e2f1f373d932ab41614633ac89fa506e5d21bb13cc18d9c96ca026e51f502
-            envFrom: &envFrom
-              - secretRef:
-                  name: stirling-pdf-secret
         containers:
           app:
             image:
@@ -39,20 +31,30 @@ spec:
               TZ: America/Los_Angeles
               DOCKER_ENABLE_SECURITY: false
               SECURITY_ENABLE_LOGIN: false
-            envFrom: *envFrom
             probes:
               liveness: &probes
                 enabled: true
                 custom: true
                 spec:
                   httpGet:
-                    path: /
+                    path: /api/v1/info/status
                     port: &port ${APP_PORT}
                   initialDelaySeconds: 0
                   periodSeconds: 10
                   timeoutSeconds: 1
                   failureThreshold: 3
               readiness: *probes
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/info/status
+                    port: *port
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 60
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -65,10 +67,11 @@ spec:
                 memory: 2Gi
     defaultPodOptions:
       securityContext:
+        # Upstream stirlingpdfuser uid, per community manifests
         runAsNonRoot: true
-        runAsUser: 1000
-        runAsGroup: 1000
-        fsGroup: 1000
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
         fsGroupChangePolicy: OnRootMismatch
     service:
       app:
@@ -76,23 +79,16 @@ spec:
         ports:
           http:
             port: *port
-    configMaps:
-      shadow:
-        data:
-          stirling-diagnostics.sh: |
-            # Shadowed (non-executable) so the entrypoint skips symlinking
-            # into /usr/local/bin and the root filesystem stays read-only.
-            # The real script is only an on-demand debug helper.
     persistence:
-      shadow:
-        type: configMap
-        identifier: shadow
-        advancedMounts:
-          stirling-pdf:
-            app:
-              - path: /scripts/stirling-diagnostics.sh
-                subPath: stirling-diagnostics.sh
-                readOnly: true
+      # H2 database, settings.yml, generated keys — the only state kept
+      config:
+        existingClaim: *app
+        globalMounts:
+          - path: /configs
+      # Complete writable set, verified against two running community
+      # deployments (JJGadgets/Biohazard runs this exact set with ROFS).
+      # Both root-level and /app-prefixed variants are covered because
+      # v2/v3 paths differ.
       tmpfs:
         type: emptyDir
         advancedMounts:
@@ -100,15 +96,23 @@ spec:
             app:
               - path: /tmp
                 subPath: tmp
-      logs:
-        type: emptyDir
-        advancedMounts:
-          stirling-pdf:
-            app:
+              - path: /logs
+                subPath: logs
               - path: /app/logs
-      pipeline:
-        type: emptyDir
-        advancedMounts:
-          stirling-pdf:
-            app:
+                subPath: app-logs
+              - path: /pipeline
+                subPath: pipeline
               - path: /app/pipeline
+                subPath: app-pipeline
+              - path: /customFiles
+                subPath: custom-files
+              - path: /storage
+                subPath: storage
+              - path: /app/storage
+                subPath: app-storage
+              - path: /usr/local/bin
+                subPath: local-bin
+              - path: /usr/share/tessdata
+                subPath: tessdata
+              - path: /home/stirlingpdfuser
+                subPath: home
