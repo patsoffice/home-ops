@@ -18,7 +18,7 @@ spec:
             image:
               repository: ghcr.io/tracefinity/tracefinity
               # renovate: datasource=docker depName=ghcr.io/tracefinity/tracefinity
-              tag: 0.11.1@sha256:03860ec9003028a3be81586576f4e81eb7dd4c684dda87477a3075d4d7509088
+              tag: 0.11.2@sha256:29ec6f909d25c3648f3b315b67ed059981c8ae1ebaf82bf6051437f5fe99b1d4
               pullPolicy: IfNotPresent
             env:
               TZ: America/Los_Angeles
