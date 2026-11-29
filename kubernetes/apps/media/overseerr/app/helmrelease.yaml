@@ -69,6 +69,8 @@ spec:
     persistence:
       config:
         existingClaim: *app
+        globalMounts:
+          - path: /app/config
       tmp:
         type: emptyDir
         advancedMounts:
