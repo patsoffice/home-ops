@@ -31,7 +31,7 @@ spec:
             image: &wordpress-image
               repository: ghcr.io/patsoffice/patsoffice-wordpress-image
               # renovate: datasource=docker depName=ghcr.io/patsoffice/patsoffice-wordpress-image
-              tag: v7.1.5-8@sha256:e10f77f2551a47c2bdc5da89585ce7346df7b8fd2dfefa69e2c83de6494ab258
+              tag: v7.1.5-9@sha256:5ee255db7d6a5eec6c3ad7a4e0b7a4d46af979dab03de00860235c3ea9b24aef
               pullPolicy: IfNotPresent
             command: ["/bin/bash", "-c"]
             args:
