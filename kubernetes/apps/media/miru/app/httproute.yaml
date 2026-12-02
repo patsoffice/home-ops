@@ -1,0 +1,23 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ${APP}
+  annotations:
+    gethomepage.dev/description: "Miru tracks Plex streams, watch history and library stats."
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/icon: mdi-chart-timeline-variant
+    gethomepage.dev/group: Media
+    gethomepage.dev/name: Miru
+spec:
+  hostnames:
+    - "${APP}.${SECRET_DOMAIN}"
+  parentRefs:
+    - name: envoy-internal
+      namespace: network
+  rules:
+    - backendRefs:
+        - name: ${APP}
+          namespace: media
+          port: ${APP_PORT}
