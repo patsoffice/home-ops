@@ -34,7 +34,7 @@ TALOS_DIR = "{{config_root}}/talos"
 "krew" = "0.5.0"
 "pipx:flux-local" = "8.4.0"
 "restic" = "0.20.0"
-"trivy" = "0.76.2"
+"trivy" = "0.77.0"
 
 [tools."github:kubevirt/kubevirt"]
 version = "1.10.0"
