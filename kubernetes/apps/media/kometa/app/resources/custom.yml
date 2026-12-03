@@ -1,0 +1,9 @@
+---
+# Local custom collections, referenced from config.yml via
+# `- file: /config/custom.yml`. v2.5.5 rejects `collections:`
+# blocks inside config.yml itself.
+collections:
+  Michael Caine:
+    summary: In memory of Sir Michael Caine (1933-2026). Every film in the library starring the two-time Oscar winner, from Zulu to the Dark Knight trilogy, oldest first.
+    tmdb_person: 3895
+    sort_by: release.asc

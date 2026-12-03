@@ -72,6 +72,13 @@ spec:
           - path: /config/config.yml
             subPath: config.yml
             readOnly: true
+      custom-file:
+        type: configMap
+        name: kometa-configmap
+        globalMounts:
+          - path: /config/custom.yml
+            subPath: custom.yml
+            readOnly: true
       logs:
         type: emptyDir
         globalMounts:

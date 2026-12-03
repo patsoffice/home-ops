@@ -11,5 +11,6 @@ configMapGenerator:
   - name: kometa-configmap
     files:
       - config.yml=./resources/config.yml
+      - custom.yml=./resources/custom.yml
 generatorOptions:
   disableNameSuffixHash: true
