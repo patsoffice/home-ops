@@ -34,7 +34,7 @@ spec:
           app:
             image:
               repository: ghcr.io/hononeko/miru
-              tag: 1.9.0@sha256:99fb266dccb0985e30c8367812243baac83c2d342156dee5f92e13dccef359b1
+              tag: 1.10.1@sha256:132e43d3d372f059398180242363d5a25e1d8c89db97951bef52486829c52e59
               pullPolicy: IfNotPresent
             env:
               TZ: America/Los_Angeles
