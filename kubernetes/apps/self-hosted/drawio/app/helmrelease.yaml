@@ -24,7 +24,7 @@ spec:
           app:
             image:
               repository: docker.io/jgraph/drawio
-              tag: latest@sha256:c1f97fa58e3340b4ef6be808b64cbd112aa1e433fcf8e6c66f32606fbb4efcc0
+              tag: latest@sha256:d9ef3c49cfa59137ff0a14891d27ec3463ab10b6298364dbe4c381fb4531345d
               pullPolicy: IfNotPresent
             # Tomcat sets no -Xmx, so the JVM caps heap at 25% of this
             # limit; drawio's server side is light and community deploys
