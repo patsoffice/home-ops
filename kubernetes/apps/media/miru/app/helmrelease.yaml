@@ -41,7 +41,8 @@ spec:
               MIRU_PORT: &port ${APP_PORT}
               AUTH_MODE: local
               DB_ENGINE: postgres
-              PLEX_URL: http://plex.media.svc.cluster.local:32400
+              MEDIA_SERVER_PLEX_TYPE: plex
+              MEDIA_SERVER_PLEX_URL: http://plex.media.svc.cluster.local:32400
               METRICS_ENABLED: "true"
               METRICS_PORT: &metricsPort 9090
               # Renovate tracks releases; skip the outbound GitHub check
