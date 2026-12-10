@@ -21,6 +21,11 @@ spec:
     monitoring:
       enabled: true
       createPrometheusRules: true
+      prometheusRuleOverrides:
+        # Node microbursts trip the 1m-rate condition for a single
+        # evaluation; hold 15m so only sustained drops notify.
+        CephNodeNetworkPacketDrops:
+          for: "15m"
     toolbox:
       enabled: true
     cephClusterSpec:
