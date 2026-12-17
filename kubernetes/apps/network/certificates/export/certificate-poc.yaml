@@ -11,3 +11,7 @@ spec:
     kind: ClusterIssuer
   commonName: "${SECRET_DOMAIN_POC}"
   dnsNames: ["${SECRET_DOMAIN_POC}", "*.${SECRET_DOMAIN_POC}"]
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
