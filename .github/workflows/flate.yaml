@@ -40,7 +40,11 @@ jobs:
       - name: Setup flate
         uses: home-operations/flate/action@618e44b5785f81a16f64217f0323f0934d638580 # v0.8.2
         with:
-          cache: true
+          # Disabled: a cache replayed across a base change makes flate >=0.8.1
+          # drop OCIRepositories from the changed-only keep set, so sources report
+          # "no status reported" and their HelmReleases go "blocked ... (not found)".
+          # See home-operations/flate#1814. A cold run takes ~4s here.
+          cache: false
 
       - name: Run flate test
         run: flate test all --path ./kubernetes/flux/cluster --allow-missing-kinds Secret
@@ -63,7 +67,8 @@ jobs:
       - name: Setup flate
         uses: home-operations/flate/action@618e44b5785f81a16f64217f0323f0934d638580 # v0.8.2
         with:
-          cache: true
+          # See the Flate Test job above: home-operations/flate#1814.
+          cache: false
 
       - name: Run flate diff
         id: diff
