@@ -11,9 +11,13 @@ data:
     (rollout-restart equivalent) so the strategy is honoured and the
     replacement pods re-read the filter on startup. Fails loudly on
     download, format, or write problems.
+
+    Everything is streamed through fixed-size chunks and staged on the
+    config volume: the feed went from 176k lines to 1.6M (104 MiB
+    uncompressed) on 2026-12-20, which does not fit in the Job's memory
+    limit if the archive or its lines are held whole.
     """
     import datetime
-    import io
     import json
     import os
     import re
@@ -25,57 +29,70 @@ data:
 
     LINE_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){3}\s*-")
     MIN_LINES = 5000
+    CHUNK = 1 << 20
 
 
-    def fetch(url):
+    def download(url, dest):
         req = urllib.request.Request(
             url, headers={"User-Agent": "home-ops-blocklist-updater/1.0"}
         )
+        total = 0
         with urllib.request.urlopen(req, timeout=120) as resp:
             if resp.status != 200:
                 raise RuntimeError(f"download failed: HTTP {resp.status}")
-            return resp.read()
+            with open(dest, "wb") as out:
+                while chunk := resp.read(CHUNK):
+                    out.write(chunk)
+                    total += len(chunk)
+        return total
 
 
-    def extract_filter(blob):
-        with zipfile.ZipFile(io.BytesIO(blob)) as zf:
-            names = [
-                n for n in zf.namelist()
-                if n.lower().endswith((".dat", ".p2p"))
-            ]
-            if not names:
-                raise RuntimeError(
-                    f"no .dat/.p2p entry in archive: {zf.namelist()}"
-                )
-            # Prefer the canonical ipfilter.dat when present.
-            names.sort(key=lambda n: (os.path.basename(n).lower()
-                                       != "ipfilter.dat", len(n)))
-            data = zf.read(names[0])
-        # Decoded text is only used for validation, so tolerate bad bytes
-        # rather than failing the whole run on one corrupt line.
-        lines = data.decode("utf-8", errors="replace").splitlines()
-        if len(lines) < MIN_LINES:
+    def pick_member(zf):
+        names = [
+            n for n in zf.namelist()
+            if n.lower().endswith((".dat", ".p2p"))
+        ]
+        if not names:
             raise RuntimeError(
-                f"suspiciously small filter: {len(lines)} lines"
+                f"no .dat/.p2p entry in archive: {zf.namelist()}"
             )
-        if not LINE_RE.match(lines[0]):
-            raise RuntimeError(f"unexpected first line: {lines[0][:80]!r}")
-        return data, len(lines)
+        # Prefer the canonical ipfilter.dat when present. Upstream has also
+        # shipped the list as guarding.p2p; both carry eMule .dat lines.
+        names.sort(key=lambda n: (os.path.basename(n).lower()
+                                   != "ipfilter.dat", len(n)))
+        return names[0]
 
 
-    def atomic_write(path, data):
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        fd, tmp_path = tempfile.mkstemp(
-            dir=os.path.dirname(path), prefix=".ipfilter-"
-        )
-        try:
-            with os.fdopen(fd, "wb") as f:
-                f.write(data)
-            os.chmod(tmp_path, 0o644)
-            os.replace(tmp_path, path)
-        finally:
-            if os.path.exists(tmp_path):
-                os.unlink(tmp_path)
+    def extract(archive, dest):
+        """Copy the filter out of the archive, counting lines in passing.
+
+        Holds at most one CHUNK, so peak memory does not track the size of
+        the feed.
+        """
+        first = None
+        lines = 0
+        ended_newline = True
+        with zipfile.ZipFile(archive) as zf:
+            name = pick_member(zf)
+            with zf.open(name) as src, open(dest, "wb") as out:
+                while chunk := src.read(CHUNK):
+                    if first is None:
+                        first = chunk.split(b"\n", 1)[0]
+                    lines += chunk.count(b"\n")
+                    ended_newline = chunk.endswith(b"\n")
+                    out.write(chunk)
+        if not ended_newline:
+            lines += 1
+        if first is None:
+            raise RuntimeError(f"empty filter entry: {name}")
+        # Decoded only to check the shape of one line, so tolerate bad bytes
+        # rather than failing the whole run on one corrupt record.
+        head = first.decode("utf-8", errors="replace")
+        if lines < MIN_LINES:
+            raise RuntimeError(f"suspiciously small filter: {lines} lines")
+        if not LINE_RE.match(head):
+            raise RuntimeError(f"unexpected first line: {head[:80]!r}")
+        return name, lines
 
 
     def restart_deployment():
@@ -125,13 +142,29 @@ data:
     def main():
         url = os.environ["BLOCKLIST_URL"]
         path = os.environ["FILTER_PATH"]
-        print(f"downloading {url}", flush=True)
-        blob = fetch(url)
-        print(f"downloaded {len(blob)} bytes", flush=True)
-        data, count = extract_filter(blob)
-        print(f"extracted {count} filter lines", flush=True)
-        atomic_write(path, data)
-        print(f"wrote {path}", flush=True)
+        workdir = os.path.dirname(path)
+        os.makedirs(workdir, exist_ok=True)
+        # Staged beside the target so the final os.replace stays atomic.
+        archive = tempfile.mkstemp(dir=workdir, prefix=".ipfilter-zip-")
+        os.close(archive[0])
+        archive = archive[1]
+        staged = tempfile.mkstemp(dir=workdir, prefix=".ipfilter-")
+        os.close(staged[0])
+        staged = staged[1]
+        try:
+            print(f"downloading {url}", flush=True)
+            size = download(url, archive)
+            print(f"downloaded {size} bytes", flush=True)
+            name, count = extract(archive, staged)
+            print(f"extracted {count} filter lines from {name}", flush=True)
+            os.chmod(staged, 0o644)
+            os.replace(staged, path)
+            staged = None
+            print(f"wrote {path}", flush=True)
+        finally:
+            for leftover in (archive, staged):
+                if leftover and os.path.exists(leftover):
+                    os.unlink(leftover)
         restart_deployment()
         print("qbittorrent rollout restarted", flush=True)
 
