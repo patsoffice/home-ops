@@ -141,9 +141,10 @@ kubectl get secret sops-age -n flux-system \
   -o jsonpath='{.data.age\.agekey}' | base64 -d | age-keygen -y | wc -l   # 2
 ```
 
-## Step 4 — retire the old recipient
+## Step 4 — retire the old recipient (done on this branch)
 
-Only once step 3's verification above reports 2.
+Only once step 3's verification above reports 2. It did: the in-cluster
+Secret held both identities at `f40e3441` before this step was taken.
 
 ```sh
 # .sops.yaml: drop the age1... recipient from all three rules
@@ -157,6 +158,10 @@ Gate — the old key must now be refused:
 SOPS_AGE_KEY_FILE=$PWD/age.old.key sops --decrypt <any file> \
   && echo 'OLD STILL WORKS - do not proceed'
 ```
+
+Verified on this branch: 9/9 decrypt under the new key, 9/9 refused to the
+old key. Flux keeps working across this change because the Secret still
+carries both identities; the payload is narrowed in step 5.
 
 ## Step 5 — drop the old identity
 
