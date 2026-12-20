@@ -3,7 +3,9 @@ clusterEndpoint: https://192.168.6.0:6443
 # renovate: datasource=docker depName=ghcr.io/siderolabs/installer-base
 talosVersion: v1.14.8
 # renovate: datasource=docker depName=ghcr.io/siderolabs/kubelet
-kubernetesVersion: v1.38.0
+# Hold on 1.37.x: Talos 1.14 rejects 1.37->1.38 as an unsupported upgrade
+# path. Raise to 1.38 only once the cluster is on Talos 1.15.
+kubernetesVersion: v1.37.4
 # Installer image derived from factory + schematicId + talosVersion
 # (replaces per-node talosImageURL; verify with `topf schematic-ids`).
 schematicId: '@schematic.yaml'

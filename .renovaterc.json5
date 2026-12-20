@@ -50,6 +50,21 @@
   },
   packageRules: [
     {
+      // Talos supports a bounded set of Kubernetes minors, and the kubelet tag
+      // existing says nothing about whether `talosctl upgrade-k8s` accepts it:
+      // Talos 1.14 rejects 1.37->1.38 with "unsupported upgrade path". This
+      // ceiling covers both topf.yaml (day-2) and talenv.yaml (day-0 bootstrap).
+      // Raise it in the same change that moves talosVersion to 1.15.
+      description: 'Hold Kubernetes on 1.37.x until the cluster runs Talos 1.15',
+      matchDatasources: [
+        'docker',
+      ],
+      matchPackageNames: [
+        'ghcr.io/siderolabs/kubelet',
+      ],
+      allowedVersions: '<1.38.0',
+    },
+    {
       description: 'Custom versioning for patsoffice-wordpress-image',
       matchPackageNames: [
         'ghcr.io/patsoffice/patsoffice-wordpress-image',
