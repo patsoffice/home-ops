@@ -12,6 +12,12 @@ spec:
     # the hour drove the operator's working set into its memory limit.
     cron: "20 */4 * * *"
   maxRetention: 336h
+  # Default of 5 exhausts its exponential backoff in ~2min. After the
+  # 2026-12-21 power outage the control plane recreated the missed 08:20Z run
+  # before Galera recovery finished, and the job gave up minutes before the
+  # primary went Ready. 10 attempts buys ~35min (Kubernetes caps per-retry
+  # backoff at 6min), covering a Galera cold start.
+  backoffLimit: 10
   storage:
     s3:
       bucket: backups-mariadb
