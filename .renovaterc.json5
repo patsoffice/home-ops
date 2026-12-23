@@ -65,6 +65,23 @@
       allowedVersions: '<1.38.0',
     },
     {
+      // Rook gates which Ceph majors it will reconcile: 1.21.x supports Squid
+      // (19) and Tentacle (20) only -- see cephImage.allowUnsupported in the
+      // chart's values, which warns against enabling it in production. A tag
+      // existing on quay says nothing about whether Rook accepts it, and the
+      // cephVersion pin in rook-ceph/cluster/helmrelease.yaml means nothing
+      // else caps this. Raise the ceiling in the same change that moves the
+      // rook-ceph chart to a release supporting the next Ceph major.
+      description: 'Hold Ceph on 20.x (Tentacle) until Rook supports 21',
+      matchDatasources: [
+        'docker',
+      ],
+      matchPackageNames: [
+        'quay.io/ceph/ceph',
+      ],
+      allowedVersions: '<21.0.0',
+    },
+    {
       description: 'Custom versioning for patsoffice-wordpress-image',
       matchPackageNames: [
         'ghcr.io/patsoffice/patsoffice-wordpress-image',
