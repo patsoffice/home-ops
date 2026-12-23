@@ -29,15 +29,19 @@ spec:
     toolbox:
       enabled: true
     cephClusterSpec:
-      # Pinned ahead of the chart default (v20.2.4 in rook-ceph-cluster
-      # 1.21.5) for the mgr/rook watcher-thread leak, fixed in 20.2.5 by
-      # ceph/ceph#71754 -- see the `rook` mgr module below. The chart only
-      # tracks Ceph when Rook bumps it and 1.21.5 is already the newest
-      # chart, so without this override the version cannot move at all.
-      # v20.2.6 (2026-12-21) is out, but its one notable fix is an RGW/Swift
-      # TempURL issue and cephObjectStores is empty, so it buys nothing here;
-      # Renovate watches the tag from this annotation and will offer it once
-      # it has soaked.
+      # Without this block the Ceph image comes from the chart's cephImage.tag,
+      # which only moves when Rook cuts a release -- so the version could not
+      # move independently and Renovate could not see it at all (it is not a
+      # literal in this repo). Overriding it here puts the tag under the
+      # annotation below. Keep this comment version-agnostic: Renovate edits
+      # the line, not the prose, so any claim about a specific release goes
+      # stale the moment it bumps.
+      #
+      # Origin: overridden to reach 20.2.5 for the mgr/rook watcher-thread
+      # leak (ceph/ceph#71754) -- see the `rook` mgr module below.
+      #
+      # Majors are capped in .renovaterc.json5 because Rook gates which Ceph
+      # majors it will reconcile; raise that ceiling and the chart together.
       cephVersion:
         # renovate: datasource=docker depName=quay.io/ceph/ceph
         image: quay.io/ceph/ceph:v20.2.6@sha256:63c595a2a5f2734e809a4581fe797e0415e1c868888bc78fcd4c80ac2cc1909b
@@ -87,11 +91,12 @@ spec:
             # (ceph/ceph#71754). Rook reconciles through its CRDs and does
             # not need the module; the cost is that `ceph orch` and the
             # dashboard's orchestrator-backed views stop working.
-            # The fix shipped in 20.2.5, which cephVersion above now pins.
-            # Left disabled on purpose: flipping this in the same change as
-            # the version bump would make a renewed mgr climb ambiguous
-            # between the two. Re-enable as its own commit once 20.2.5 has
-            # settled, then re-measure against the 2Gi limit below.
+            # The fix shipped in 20.2.5, so cephVersion above is at or past
+            # it. Left disabled on purpose: flipping this in the same change
+            # as a version bump would make a renewed mgr climb ambiguous
+            # between the two. Re-enable as its own commit once the current
+            # version has settled, then re-measure against the 2Gi limit
+            # below. Tracked as home-ops-rook-mgr-module-reenable-zo4.
             enabled: false
       resources:
         mgr:
