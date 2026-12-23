@@ -3,7 +3,7 @@
 # topf.yaml instead. Keep both in sync until the bootstrap task is ported to
 # topf, or a rebuild will install a different version than the cluster runs.
 # renovate: datasource=docker depName=ghcr.io/siderolabs/installer-base
-talosVersion: v1.14.8
+talosVersion: v1.15.0
 # Held on 1.37.x: Talos 1.14 rejects 1.37->1.38 as an unsupported upgrade
 # path. Raise with talosVersion, not ahead of it.
 # renovate: datasource=docker depName=ghcr.io/siderolabs/kubelet
