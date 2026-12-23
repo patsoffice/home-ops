@@ -34,17 +34,17 @@ let
       sources = {
         x86_64-linux = {
           # renovate: datasource=github-releases depName=postfinance/topf
-          url = "https://github.com/postfinance/topf/releases/download/v0.6.2/topf_linux_amd64.tar.gz";
+          url = "https://github.com/postfinance/topf/releases/download/v0.7.0/topf_linux_amd64.tar.gz";
           sha256 = "01944xawyw0ldmiz4420j7kdji3661c3ab5q7pbmym56jxychgbr";
         };
         x86_64-darwin = {
           # renovate: datasource=github-releases depName=postfinance/topf
-          url = "https://github.com/postfinance/topf/releases/download/v0.6.2/topf_darwin_amd64.tar.gz";
+          url = "https://github.com/postfinance/topf/releases/download/v0.7.0/topf_darwin_amd64.tar.gz";
           sha256 = "1ac8590f9as2lx140j73cw0d3xfn3y1yg2wq5pa593aijh70ndqr";
         };
         aarch64-darwin = {
           # renovate: datasource=github-releases depName=postfinance/topf
-          url = "https://github.com/postfinance/topf/releases/download/v0.6.2/topf_darwin_arm64.tar.gz";
+          url = "https://github.com/postfinance/topf/releases/download/v0.7.0/topf_darwin_arm64.tar.gz";
           sha256 = "1dzqv6n83d6n42dm06dq60bbyfj9frxmpag359xb727bfqww2qy2";
         };
       };
