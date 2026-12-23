@@ -1,7 +1,7 @@
 clusterName: kubernetes
 clusterEndpoint: https://192.168.6.0:6443
 # renovate: datasource=docker depName=ghcr.io/siderolabs/installer-base
-talosVersion: v1.14.8
+talosVersion: v1.15.0
 # renovate: datasource=docker depName=ghcr.io/siderolabs/kubelet
 # Hold on 1.37.x: Talos 1.14 rejects 1.37->1.38 as an unsupported upgrade
 # path. Raise to 1.38 only once the cluster is on Talos 1.15.
