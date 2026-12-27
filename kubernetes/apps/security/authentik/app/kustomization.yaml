@@ -15,5 +15,6 @@ configMapGenerator:
   - name: authentik-blueprints
     files:
       - ./resources/brand.yaml
+      - ./resources/workout-logger.yaml
 generatorOptions:
   disableNameSuffixHash: true
