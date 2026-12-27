@@ -1,0 +1,73 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/backendtrafficpolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: ${APP}
+spec:
+  # REQUIRED. Without mergeType a route-level policy REPLACES the gateway-level
+  # one rather than merging, which would silently drop the `envoy` policy in
+  # network/ for this route: compression, connection.bufferLimit, tcpKeepalive,
+  # timeout, and the passive outlier detection that exists because a stale EDS
+  # snapshot once left Envoy dialing dead pod IPs (home-ops-ypg). StrategicMerge
+  # makes this additive; route-level values win only on genuine conflicts, and
+  # nothing here overlaps. mergeType is only valid on route-targeted policies.
+  mergeType: StrategicMerge
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: ${APP}
+  rateLimit:
+    # Local: enforced inside each Envoy process, no rate-limit service or Redis.
+    # Counters are per-proxy, and envoy-external runs 2 replicas, so the real
+    # ceiling is up to 2x these numbers. Accepted -- these are a brake on
+    # grinding, not a precise quota.
+    type: Local
+    local:
+      # Scoped to what anonymous traffic can reach. Authenticated pages are
+      # deliberately not limited: everything else needs a session, and
+      # throttling normal browsing would be self-inflicted.
+      #
+      # sourceCIDR type: Distinct gives each client IP its own bucket, so one
+      # attacker cannot exhaust a shared counter and lock everyone else out.
+      # Real client IPs survive the Cloudflare tunnel because the network
+      # ClientTrafficPolicy sets xForwardedFor.numTrustedHops: 1.
+      #
+      # Selectors within a rule are ANDed, so each path needs its own rule --
+      # which also gives each its own counter.
+      rules:
+        # The sharpest pre-auth edge: the only unauthenticated endpoint that
+        # touches the database and parses attacker-influenced params.
+        - clientSelectors:
+            - path:
+                type: Exact
+                value: /auth/callback
+              sourceCIDR:
+                type: Distinct
+                value: 0.0.0.0/0
+          limit:
+            requests: 20
+            unit: Minute
+        # Starts the OIDC flow. A human needs one per login.
+        - clientSelectors:
+            - path:
+                type: Exact
+                value: /auth/start
+              sourceCIDR:
+                type: Distinct
+                value: 0.0.0.0/0
+          limit:
+            requests: 20
+            unit: Minute
+        # The login page itself. Generous: it is a normal page load, and the
+        # PWA service worker may re-fetch it.
+        - clientSelectors:
+            - path:
+                type: Exact
+                value: /login
+              sourceCIDR:
+                type: Distinct
+                value: 0.0.0.0/0
+          limit:
+            requests: 60
+            unit: Minute

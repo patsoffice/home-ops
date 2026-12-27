@@ -12,12 +12,24 @@ metadata:
     gethomepage.dev/icon: mdi-weight-lifter
 # No authentik.home.arpa/enabled annotation: the app is its own OIDC client
 # and links each login to an account, so gateway forward-auth would
-# authenticate twice and still leave the app without an identity.
+# authenticate twice and still leave the app without an identity. That means
+# the app's own login is the ONLY thing standing in front of it now that this
+# is public -- unauthenticated reach is /login, /static/* and /sw.js.
 spec:
   hostnames:
     - "workouts.${SECRET_DOMAIN}"
   parentRefs:
+    # Attached to both gateways under the one hostname. The internal VIP
+    # cannot leak into public DNS: external-dns runs with
+    # --gateway-name=envoy-external, so only that gateway's target is
+    # published to Cloudflare. k8s-gateway has no such filter and loadbalances,
+    # so on the LAN this resolves to both VIPs (.202 and .203) and round-robins
+    # -- both route to the same Service, and neither hairpins out through
+    # Cloudflare. Public reach is via the tunnel's *.${SECRET_DOMAIN} wildcard,
+    # so no tunnel change was needed.
     - name: envoy-internal
+      namespace: network
+    - name: envoy-external
       namespace: network
   rules:
     - backendRefs:
