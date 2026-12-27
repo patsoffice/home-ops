@@ -1,0 +1,161 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app workout-logger
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: *app
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    controllers:
+      # Web UI. Stateless on purpose: the Serve arm takes only the database,
+      # the listen address and the OIDC settings, and never calls bee_home(),
+      # so it needs no volume and can scale past one replica.
+      serve:
+        # app-template defaults to Recreate, which would drop the UI on every
+        # image bump. Nothing here is stateful, so roll it.
+        strategy: RollingUpdate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        initContainers:
+          init-db:
+            image:
+              repository: ghcr.io/home-operations/postgres-init
+              tag: 19.0.0@sha256:b49e2f1f373d932ab41614633ac89fa506e5d21bb13cc18d9c96ca026e51f502
+              pullPolicy: IfNotPresent
+            envFrom:
+              - secretRef:
+                  name: workout-logger-secret
+        containers:
+          app:
+            image: &image
+              repository: ghcr.io/patsoffice/workout-logger
+              tag: 0.1.0@sha256:2d1981634d08c39d9db26721c920a36323d52927797b695b8588e50c39d3a26d
+              pullPolicy: IfNotPresent
+            args: ["serve"]
+            env:
+              # The image already sets 0.0.0.0:8080; repeated here so the
+              # listen address is visible next to the Service and route.
+              BWL_LISTEN: 0.0.0.0:8080
+              # Must match the Authentik provider's redirect URI
+              # (<public URL>/auth/callback). Cookies are marked Secure
+              # because this is https.
+              BWL_PUBLIC_URL: https://workouts.${SECRET_DOMAIN}
+              # The trailing slash matters: Authentik's issuer is
+              # /application/o/<app slug>/ and discovery is relative to it.
+              BWL_OIDC_ISSUER: https://auth.${SECRET_DOMAIN}/application/o/workout-logger/
+            envFrom:
+              - secretRef:
+                  name: workout-logger-secret
+            # The app serves no health endpoint, and / redirects to /login
+            # once OIDC is on, so probe the socket rather than a path.
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8080
+                  initialDelaySeconds: 5
+                  periodSeconds: 20
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+              readiness: *probe
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+        pod:
+          imagePullSecrets:
+            - name: ghcr-registry
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+
+      # Bee side: streams each account, catches up every 15 min, extracts
+      # finished workouts every 5 min, cleans up hourly. Pinned to one
+      # replica -- a second would open a duplicate `bee stream` per account --
+      # and Recreate because /data is ReadWriteOnce.
+      #
+      # init-db lives on serve only, so on a first deploy this crash-loops for
+      # a few seconds until that initContainer has created the role and
+      # database. It recovers on its own; nothing to do.
+      ingest:
+        replicas: 1
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image: *image
+            args: ["ingest"]
+            envFrom:
+              - secretRef:
+                  name: workout-logger-secret
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+        pod:
+          imagePullSecrets:
+            - name: ghcr-registry
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            fsGroup: 1000
+            fsGroupChangePolicy: OnRootMismatch
+
+    service:
+      app:
+        controller: serve
+        ports:
+          http:
+            port: 8080
+
+    persistence:
+      # Each account's Bee login lives under /data/bee/<account>, written by
+      # `accounts add <name> --token-stdin`. Small, and only ingest reads it.
+      data:
+        accessMode: ReadWriteOnce
+        size: 1Gi
+        storageClass: ceph-block
+        advancedMounts:
+          ingest:
+            app:
+              - path: /data
+      # readOnlyRootFilesystem is on and the bundled Bee CLI runs from this
+      # container, so give it a writable scratch dir.
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          ingest:
+            app:
+              - path: /tmp
+          serve:
+            app:
+              - path: /tmp

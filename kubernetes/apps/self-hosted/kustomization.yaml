@@ -27,3 +27,4 @@ resources:
   - ./wordpress-gds/ks.yaml
   - ./wordpress-poc/ks.yaml
   - ./wordle-solver/ks.yaml
+  - ./workout-logger/ks.yaml
