@@ -39,8 +39,17 @@ spec:
                   name: workout-logger-secret
         containers:
           app:
+            # The ingest controller below reuses this via *image, so the one
+            # tag line drives both. Renovate's helm-values manager reads a bare
+            # repository/tag pair unaided (it has bumped the equally private
+            # ghcr.io/patsoffice/aliasman with no annotation), but wordpress-poc
+            # -- the other anchored image here -- carries an explicit annotation,
+            # which hints the anchor can confuse it. Annotated as insurance: a
+            # manager that silently matches nothing looks exactly like an image
+            # that has no updates.
             image: &image
               repository: ghcr.io/patsoffice/workout-logger
+              # renovate: datasource=docker depName=ghcr.io/patsoffice/workout-logger
               tag: 0.1.0@sha256:2d1981634d08c39d9db26721c920a36323d52927797b695b8588e50c39d3a26d
               pullPolicy: IfNotPresent
             args: ["serve"]
