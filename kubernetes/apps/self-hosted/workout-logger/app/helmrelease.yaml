@@ -50,7 +50,7 @@ spec:
             image: &image
               repository: ghcr.io/patsoffice/workout-logger
               # renovate: datasource=docker depName=ghcr.io/patsoffice/workout-logger
-              tag: 0.1.5@sha256:c42dda01035401894e3bc74c6b34e649f7b42316a1e07617d48b31c29c4cdf8f
+              tag: 0.1.7@sha256:90b9b0b7dfcfe1c0b80989d84bc8d0ee5f4d798c6c6ea2f0834f973329c878c6
               pullPolicy: IfNotPresent
             args: ["serve"]
             env:
