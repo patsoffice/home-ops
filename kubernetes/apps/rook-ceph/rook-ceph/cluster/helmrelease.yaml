@@ -84,31 +84,39 @@ spec:
           - name: pg_autoscaler
             enabled: true
           - name: rook
-            # Disabled for the mgr memory leak: get_osds(), get_resource() and
-            # the device fetchers each build a KubernetesResource per call,
-            # leaking a watcher thread and HTTPS connection every time, so
-            # polling the orchestrator walks the active mgr into its limit
-            # (ceph/ceph#71754). Rook reconciles through its CRDs and does
-            # not need the module; the cost is that `ceph orch` and the
-            # dashboard's orchestrator-backed views stop working.
-            # The fix shipped in 20.2.5, so cephVersion above is at or past
-            # it. Left disabled on purpose: flipping this in the same change
-            # as a version bump would make a renewed mgr climb ambiguous
-            # between the two. Re-enable as its own commit once the current
-            # version has settled, then re-measure against the 2Gi limit
-            # below. Tracked as home-ops-rook-mgr-module-reenable-zo4.
-            enabled: false
+            # Re-enabled 2026-12-29. It had been off because get_osds(),
+            # get_resource() and the device fetchers each built a
+            # KubernetesResource per call, leaking a watcher thread and an
+            # HTTPS connection every time, so polling the orchestrator walked
+            # the active mgr into its limit. Fixed in 20.2.5 by
+            # ceph/ceph#71754; cephVersion above is at or past it.
+            #
+            # Baseline measured just before this flip, on 20.2.6 with the
+            # module still off: active mgr 488 MB, growing ~26.5 MB/day
+            # (standby flat). Compare against ~95 MB/day seen on 20.2.4 with
+            # the module on, and the ~23 MB/day the 2Gi limit below was
+            # originally tuned for -- so 26.5 is about the pre-module rate.
+            #
+            # If the rate returns to ~95 MB/day the leak is not (only)
+            # #71754: turn this back off rather than raising the limit.
+            #   sak prom query 'deriv(container_memory_working_set_bytes{namespace="rook-ceph",container="mgr"}[5d]) * 86400 / 1024 / 1024'
+            enabled: true
       resources:
         mgr:
           requests:
             cpu: 500m
             memory: 1Gi
           limits:
-            # Measured ~95 MB/day over 30d on 20.2.4 with the rook module
-            # still on -- ~4x the ~23 MB/day this was first tuned for, making
-            # 2Gi about 3 weeks rather than the ~2 months claimed before.
-            # Holding at 2Gi on the assumption that disabling rook above
-            # removes most of it; re-measure before trusting the headroom.
+            # History: ~95 MB/day over 30d on 20.2.4 with the rook module on
+            # -- ~4x the ~23 MB/day this was first tuned for, making 2Gi about
+            # 3 weeks rather than the ~2 months claimed before. That was
+            # ceph/ceph#71754, fixed in 20.2.5.
+            #
+            # Re-measured 2026-12-29 on 20.2.6 with the module off: ~26.5
+            # MB/day from 488 MB, i.e. back to roughly the originally tuned
+            # rate, so 2Gi is ~59 days of headroom. The module has since been
+            # re-enabled; if the rate climbs back toward 95 MB/day, turn the
+            # module off again rather than raising this.
             memory: 2Gi
         mon:
           requests:
