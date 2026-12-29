@@ -10,6 +10,7 @@ resources:
   - ./kometa/ks.yaml
   - ./lidarr/ks.yaml
   - ./miru/ks.yaml
+  - ./navidrome/ks.yaml
   - ./overseerr/ks.yaml
   - ./plex/ks.yaml
   - ./pinchflat/ks.yaml

@@ -1,0 +1,36 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ${APP}
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: Media
+    gethomepage.dev/name: Navidrome
+    gethomepage.dev/description: "Subsonic music server over the Plex/Lidarr library."
+    gethomepage.dev/icon: navidrome.svg
+# Deliberately NO authentik.home.arpa/enabled annotation. The Subsonic API
+# authenticates with its own token scheme and cannot do OIDC, so gateway
+# forward-auth would break every Subsonic client (Dux and friends) and leave
+# only the web UI working. Navidrome's own user accounts are the gate here,
+# which means they are the ONLY gate now that this is public -- use strong
+# passwords and keep ND_ENABLESHARING off.
+spec:
+  hostnames:
+    - "music.${SECRET_DOMAIN}"
+  parentRefs:
+    # Both gateways: external so Subsonic clients work away from home,
+    # internal so LAN clients resolve to the internal VIP rather than
+    # hairpinning out through the Cloudflare tunnel. external-dns only
+    # publishes the external gateway (--gateway-name=envoy-external), so the
+    # internal VIP cannot leak into public DNS.
+    - name: envoy-internal
+      namespace: network
+    - name: envoy-external
+      namespace: network
+  rules:
+    - backendRefs:
+        - name: ${APP}
+          namespace: media
+          port: ${APP_PORT}

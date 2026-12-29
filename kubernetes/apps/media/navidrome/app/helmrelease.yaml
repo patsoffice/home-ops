@@ -1,0 +1,129 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app navidrome
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: *app
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    controllers:
+      navidrome:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/navidrome/navidrome
+              tag: 0.66.0@sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f
+              pullPolicy: IfNotPresent
+            env:
+              TZ: America/Los_Angeles
+              ND_DATAFOLDER: /data
+              ND_MUSICFOLDER: /music
+              ND_LOGLEVEL: info
+              # Subsonic clients build URLs from this, so it must match the
+              # public hostname or shared links and album art break.
+              ND_BASEURL: https://music.${SECRET_DOMAIN}
+              # The library is mounted read-only, so a scan cannot write tags
+              # back. Hourly is plenty for a Lidarr-fed library.
+              ND_SCANSCHEDULE: "@every 1h"
+              # Scraped by kube-prometheus-stack.
+              ND_PROMETHEUS_ENABLED: "true"
+              # No phoning home from a private library.
+              ND_ENABLEINSIGHTSCOLLECTOR: "false"
+              # Public share links would be unauthenticated by design; the
+              # app's own login is the only gate on this service, so leave
+              # them off.
+              ND_ENABLESHARING: "false"
+            # Navidrome serves /ping for health; / is the SPA and would pass
+            # even with the library broken.
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /ping
+                    port: 4533
+                  initialDelaySeconds: 10
+                  periodSeconds: 20
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness: *probe
+              # First scan of a large library can take a while; give it room
+              # before the liveness probe starts killing it.
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /ping
+                    port: 4533
+                  failureThreshold: 30
+                  periodSeconds: 5
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              limits:
+                # Scanning and artwork extraction are the memory-hungry part.
+                memory: 1Gi
+        pod:
+          securityContext:
+            # 10100 continues the media convention (sonarr 10030, radarr
+            # 10040, plex 10050, lidarr 10060...). Group 8675309 is the shared
+            # media group, which is what grants read access to the NFS share.
+            runAsUser: 10100
+            runAsGroup: 8675309
+            runAsNonRoot: true
+            fsGroup: 8675309
+            fsGroupChangePolicy: OnRootMismatch
+
+    service:
+      app:
+        controller: *app
+        ports:
+          http:
+            port: 4533
+
+    persistence:
+      # SQLite index, users, play counts and playlists. Created and backed up
+      # by the volsync component (claim is named after ${APP}).
+      data:
+        existingClaim: *app
+        advancedMounts:
+          navidrome:
+            app:
+              - path: /data
+      # The same library Plex and Lidarr use. READ-ONLY on purpose: Navidrome
+      # must never be able to modify files Lidarr manages. Its own state lives
+      # on the PVC above, so nothing is lost by this.
+      music:
+        type: nfs
+        server: nas0.internal
+        path: /tank/media/music
+        globalMounts:
+          - path: /music
+            readOnly: true
+      # readOnlyRootFilesystem is on, and Navidrome writes transcode scratch
+      # and image caches under /tmp.
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
