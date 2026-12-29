@@ -42,19 +42,40 @@ spec:
             envFrom:
               - secretRef:
                   name: sabnzbd-secret
+            # sabnzbd's web server is single-threaded Python, so it stops
+            # answering while unrar/par2 work. With timeoutSeconds: 1 and
+            # failureThreshold: 3 the kubelet killed it mid-unpack -- 4
+            # restarts over 5 days, every one `context deadline exceeded`
+            # (busy) rather than connection refused (dead), and each one
+            # leaves _UNPACK_ dirs behind to redo. Liveness and readiness no
+            # longer share an anchor: they want different tolerances.
             probes:
-              liveness: &probes
+              # ~60s of no answer before a restart. Still catches a genuinely
+              # wedged process, but rides out unpacking a UHD release.
+              liveness:
                 enabled: true
                 custom: true
                 spec:
-                  httpGet:
+                  httpGet: &probeGet
                     path: /api?mode=version
                     port: *port
                   initialDelaySeconds: 0
                   periodSeconds: 10
-                  timeoutSeconds: 1
+                  timeoutSeconds: 10
+                  failureThreshold: 6
+              # Kept tighter so the UI reflects a busy backend, but the
+              # timeout is raised too: this is a single replica, so going
+              # unready pulls the only endpoint and breaks sonarr/radarr
+              # talking to it. Brief unreadiness is the most it should cost.
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: *probeGet
+                  initialDelaySeconds: 0
+                  periodSeconds: 10
+                  timeoutSeconds: 10
                   failureThreshold: 3
-              readiness: *probes
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
