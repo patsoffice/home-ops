@@ -48,7 +48,15 @@ spec:
               startup:
                 enabled: true
                 spec:
-                  failureThreshold: 30
+                  # 300s. v5.0.0's cwa-init installs the Calibre binaries and
+                  # symlinks them on every start, against the NFS library, so
+                  # cps.py did not listen until ~2.5 min after the container
+                  # started -- just past the old 150s (30 x 5s). The probe
+                  # killed it once and the retry succeeded, which is why the
+                  # v5.0.0 deploy looked like a failure that fixed itself.
+                  # Costs nothing when startup is fast: the probe stops as
+                  # soon as it passes.
+                  failureThreshold: 60
                   periodSeconds: 5
             securityContext:
               allowPrivilegeEscalation: true
