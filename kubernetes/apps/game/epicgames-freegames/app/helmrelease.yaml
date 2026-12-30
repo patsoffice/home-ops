@@ -18,7 +18,7 @@ spec:
           app:
             image:
               repository: ghcr.io/claabs/epicgames-freegames-node
-              tag: latest@sha256:4798d2a5ddf12ea8e821ce2629dc91c99463bdc02bde37686b8fe85cf0588bb7
+              tag: latest@sha256:668f66d30cc50e8c93c5c9188d73950bfb801d24cb99d242b29602fbce9bcc9e
               pullPolicy: IfNotPresent
             env:
               TZ: America/Los_Angeles
