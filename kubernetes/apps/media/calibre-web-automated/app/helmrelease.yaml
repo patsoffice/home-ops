@@ -41,11 +41,30 @@ spec:
                 cpu: 100m
                 memory: 512Mi
               limits:
-                # Raised from 1Gi: peak working set reached 941 MB against the
-                # old 1024 MB ceiling -- 92%, with no headroom for a library
-                # scan or an ebook conversion on top. 2Gi matches what most
-                # other deployments of this app use.
-                memory: 2Gi
+                # Sized from an actual kernel OOM report, not from headroom
+                # guesswork. k8s-03 dmesg, 2026-12-31T02:23:43Z:
+                #
+                #   oom-kill: constraint=CONSTRAINT_MEMCG task=calibre-paralle
+                #   Killed process (calibre-paralle) anon-rss:1740788kB
+                #   Tasks in <cgroup> are going to be killed due to
+                #   memory.oom.group set
+                #
+                # A transient calibre-parallel child reached 1.70 GB on top of
+                # a ~0.35 GB steady state, i.e. ~2.05 GB against the old 2Gi
+                # ceiling -- it missed by about 50 MB. And because
+                # memory.oom.group is set, that one child overrunning kills
+                # every task in the cgroup (tini, supervisor, all of cps.py),
+                # so the whole container dies rather than just the worker.
+                #
+                # 4Gi is the observed spike plus baseline, roughly doubled.
+                # requests stay at 512Mi so none of this is reserved.
+                #
+                # NOT yet understood: which job spawns it (cover_enforcer.py
+                # and cwa_story_jobs.py are the only callers of calibre-debug,
+                # and neither logs), nor why one Calibre worker needs 1.7 GB.
+                # This stops the kill loop so that can be diagnosed on a
+                # container that survives long enough to observe.
+                memory: 4Gi
             env:
               # v5.0.0 defaults to min(4, usable cores) gunicorn web workers,
               # and per cps/serve.py the arbiter never builds the Flask app --
