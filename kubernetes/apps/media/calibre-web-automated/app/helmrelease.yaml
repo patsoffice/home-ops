@@ -47,6 +47,20 @@ spec:
                 # other deployments of this app use.
                 memory: 2Gi
             env:
+              # v5.0.0 defaults to min(4, usable cores) gunicorn web workers,
+              # and per cps/serve.py the arbiter never builds the Flask app --
+              # each worker builds its own, with its own database handles. So
+              # the ~182 MB is paid per worker, not shared: 4 workers plus the
+              # arbiter floored around 850 MB and climbed to the 2Gi ceiling in
+              # ~12 minutes as each worker's caches filled, OOM-killing it
+              # repeatedly (7 restarts) with nothing logged in between.
+              #
+              # serve.py documents "set 1 for the old single process", which is
+              # v4's behaviour. CWA_WEB_THREADS still gives 32 Flask threads in
+              # that one worker, which is ample for a personal library, and it
+              # drops the multi-worker machinery (scheduler leader election,
+              # cross-worker settings propagation, file-backed rate limits).
+              CWA_WEB_WORKERS: "1"
               CACHE_DIR: /cache
               PUID: "10000"
               # Quoted: Helm turns large unquoted ints into floats, so this
