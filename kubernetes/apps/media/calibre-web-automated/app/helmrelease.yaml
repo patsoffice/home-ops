@@ -41,32 +41,40 @@ spec:
                 cpu: 100m
                 memory: 512Mi
               limits:
-                # Back to 2Gi. This was briefly 4Gi on the theory that the
-                # runaway below was a bounded spike worth absorbing; it is not
-                # (see CWA_PAGE_COUNT), and no ceiling helps. With page
-                # counting off, steady state is ~350 MB, so 2Gi is ample for a
-                # library scan or an ebook conversion. requests stay at 512Mi,
-                # so none of this is reserved.
+                # Back to 2Gi. This was briefly 4Gi chasing the page-count
+                # runaway described below; no ceiling helped, because the
+                # cause was one book rather than a spike worth absorbing.
+                # Steady state is ~350 MB, so 2Gi is ample for a library scan
+                # or an ebook conversion. requests stay at 512Mi, so none of
+                # this is reserved.
                 memory: 2Gi
             env:
-              # Calibre 9 page counting spawns a calibre-parallel worker
-              # (calibre.library.page_count.worker_main) that allocates without
-              # bound. Observed live: 652 MB -> 2.56 GB in ten seconds, roughly
-              # 190 MB/s, until the cgroup limit kills it. Because
-              # memory.oom.group is set, that one child takes the whole
-              # container down with it -- tini, supervisor and all of cps.py.
+              # Calibre 9 page counting is left at its default (on). It was
+              # disabled for a while, but the cause was never page counting as
+              # such -- it was a single book, a 20 MB Oxford Dictionary of
+              # English MOBI. Counting pages reuses the whole MOBI->OEB
+              # conversion, and ebooks/mobi/reader/mobi6.py:186 rewrites the
+              # entire decoded document eight times in a row, each pass a fresh
+              # copy of a nearly all-text dictionary. Observed 652 MB ->
+              # 2.56 GB; because memory.oom.group is set, that grandchild took
+              # the whole container down -- tini, supervisor and all of cps.py.
+              # No ceiling helped (2Gi died at 1.70 GB, 4Gi at 3.84 GB): the
+              # per-book budget CWA_PAGE_COUNT_JOB_SECONDS=90 bounds time, not
+              # memory, and calibre's own timeout_for_file allowed this file
+              # 520s. It recurred forever because CWA flushes results only
+              # every 25 books and that book was 24th in the newest-first
+              # queue, so each OOM discarded the batch and the next cycle
+              # re-picked it.
               #
-              # No limit fixes this: at 2Gi it died ~12 min in having reached
-              # 1.70 GB, at 4Gi ~13 min in having reached 3.84 GB. The extra
-              # 2 GB bought about ten seconds. The ~12 minute cadence is
-              # CWA_PAGE_COUNT_IDLE_SECONDS=600 plus the time to exhaust the
-              # ceiling. The job's own CWA_PAGE_COUNT_JOB_SECONDS=90 budget
-              # bounds time, not memory, so it does not help either.
-              #
-              # cwa_page_count_jobs.py documents CWA_PAGE_COUNT=0 to turn it
-              # off. The cost is that Calibre 9 page numbers are not populated,
-              # which nothing else here depends on.
-              CWA_PAGE_COUNT: "0"
+              # The book has been removed. Page counting itself is well
+              # behaved: 900 books through the same worker held flat at
+              # ~300 MB, so there is no leak to fear. If this ever recurs --
+              # an OOM kill with nothing logged, on a cadence set by
+              # CWA_PAGE_COUNT_IDLE_SECONDS=600 -- suspect another pathological
+              # book, not a regression. Find it by walking the pending list
+              # (books_pages_link joined to books, newest id first) through
+              # calibre's page_count.Server; 82 pending books exceed 10 MB and
+              # only the largest few have been verified.
               # v5.0.0 defaults to min(4, usable cores) gunicorn web workers,
               # and per cps/serve.py the arbiter never builds the Flask app --
               # each worker builds its own, with its own database handles. So
