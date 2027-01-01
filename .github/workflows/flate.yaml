@@ -38,7 +38,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup flate
-        uses: home-operations/flate/action@90cd40f400e6c81eda8aaac2be9766e9181790fc # v0.8.3
+        uses: home-operations/flate/action@6049081f759d84ce77f8d15d3fbd865a8361c677 # v0.8.4
         with:
           # Disabled: a cache replayed across a base change makes flate >=0.8.1
           # drop OCIRepositories from the changed-only keep set, so sources report
@@ -65,7 +65,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup flate
-        uses: home-operations/flate/action@90cd40f400e6c81eda8aaac2be9766e9181790fc # v0.8.3
+        uses: home-operations/flate/action@6049081f759d84ce77f8d15d3fbd865a8361c677 # v0.8.4
         with:
           # See the Flate Test job above: home-operations/flate#1814.
           cache: false
